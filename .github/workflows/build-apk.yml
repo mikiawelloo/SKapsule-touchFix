@@ -236,8 +236,13 @@ jobs:
           if [ -n "$VERSION" ]; then
             NAME="$VERSION"
           else
-            NAME=$(git describe --tags --abbrev=0 2>/dev/null || echo "v0.0.0")
+            # Forks may have no tags. Use the source changelog version instead.
+            NAME=$(git describe --tags --abbrev=0 2>/dev/null || true)
             NAME="${NAME#v}"
+            if [ -z "$NAME" ] || [ "$NAME" = "0.0.0" ]; then
+              NAME=$(awk '/^## [0-9]+\.[0-9]+\.[0-9]+$/ { print $2; exit }' CHANGELOG.md)
+              NAME="${NAME:-0.0.1}"
+            fi
           fi
           echo "VERSION=$NAME" >> "$GITHUB_OUTPUT"
           echo "SK_VERSION_NAME=$NAME" >> "$GITHUB_ENV"

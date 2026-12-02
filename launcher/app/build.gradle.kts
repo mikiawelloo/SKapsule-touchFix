@@ -39,10 +39,10 @@ val skVersionName: String = System.getenv("SK_VERSION_NAME")
 
 // versionCode must only rise (else INSTALL_FAILED_VERSION_DOWNGRADE): MAJOR*10000 + MINOR*100 + PATCH, independent of any CI counter
 // (a github.run_number restarts per workflow file and gave 2.4.0 a code below 2.3.0's). SK_VERSION_CODE overrides it; 1 without an x.y.z name.
-val skVersionCode: Int = System.getenv("SK_VERSION_CODE")?.toIntOrNull()
+val skVersionCode: Int = (System.getenv("SK_VERSION_CODE")?.toIntOrNull()
     ?: Regex("""^(\d+)\.(\d+)\.(\d+)""").find(skVersionName)?.destructured
         ?.let { (major, minor, patch) -> major.toInt() * 10000 + minor.toInt() * 100 + patch.toInt() }
-    ?: 1
+    ?: 1).coerceAtLeast(1)
 
 android {
     namespace = "com.skarm.launcher"
