@@ -6,13 +6,14 @@ plugins {
 }
 
 // Release signing: gitignored launcher/keystore.properties, then environment variables (CI). With neither, `assembleRelease` is
-// unsigned so the project still builds without the key (keystore.properties.template).
+// debug-signed so test APKs remain installable without release secrets.
 val keystoreProps = Properties().apply {
     val f = rootProject.file("keystore.properties")
     if (f.exists()) f.inputStream().use { load(it) }
 }
 fun signingSecret(propKey: String, envKey: String): String? =
-    keystoreProps.getProperty(propKey) ?: System.getenv(envKey)
+    keystoreProps.getProperty(propKey)?.takeIf { it.isNotBlank() }
+        ?: System.getenv(envKey)?.takeIf { it.isNotBlank() }
 
 val ksStoreFile = signingSecret("storeFile", "SK_KEYSTORE_FILE")
 val ksStorePass = signingSecret("storePassword", "SK_KEYSTORE_PASSWORD")
