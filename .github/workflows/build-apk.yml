@@ -9,16 +9,21 @@ name: Build APK
 #   KEYSTORE_PASSWORD  - keystore password
 #   KEY_ALIAS          - key alias inside the keystore (e.g. sk)
 #   KEY_PASSWORD       - key password
-# With no secrets set, the build still succeeds and uploads app-release-unsigned.apk
+# With no secrets set, the build uploads a debug-signed test APK
 # (build.gradle.kts degrades gracefully). NOTE: GitHub secrets are write-only — they
 # are NOT a recoverable backup of your keystore. Keep your own copy of sk-release.jks.
 
-# Manual only (Actions -> Build APK -> Run workflow): nothing builds on a push or a tag. Called with
+# Touch-fix builds run on main changes or manually. Called with
 # a version by release-apk.yml, which makes it also publish a GitHub Release: that
 # is the only way a release happens, so the tag is created after a successful build and a
 # failed build leaves nothing behind to clean up.
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - "launcher/**"
+      - ".github/workflows/build-apk.yml"
   workflow_dispatch:
   workflow_call:
     inputs:
@@ -222,7 +227,7 @@ jobs:
             echo "file=$RUNNER_TEMP/sk-release.jks" >> "$GITHUB_OUTPUT"
             echo "Release keystore decoded; APK will be signed."
           else
-            echo "No KEYSTORE_BASE64 secret set; APK will be UNSIGNED."
+            echo "No KEYSTORE_BASE64 secret set; using Android debug signing for test APK."
           fi
 
       - name: Determine Version Name
@@ -236,6 +241,10 @@ jobs:
           fi
           echo "VERSION=$NAME" >> "$GITHUB_OUTPUT"
           echo "SK_VERSION_NAME=$NAME" >> "$GITHUB_ENV"
+
+      - name: App unit tests (including touch facing rules)
+        working-directory: launcher
+        run: ./gradlew :app:testDebugUnitTest --no-daemon
 
       - name: Assemble release APK
         working-directory: launcher
@@ -265,6 +274,16 @@ jobs:
           body_path: ${{ runner.temp }}/release-notes.md
           generate_release_notes: true
           fail_on_unmatched_files: true
+
+      - name: Verify APK signature
+        shell: bash
+        run: |
+          set -euo pipefail
+          signer=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)
+          test -x "$signer"
+          for apk in launcher/app/build/outputs/apk/release/*.apk; do
+            "$signer" verify --verbose "$apk"
+          done
 
       - name: Upload APK
         if: env.VERSION == ''

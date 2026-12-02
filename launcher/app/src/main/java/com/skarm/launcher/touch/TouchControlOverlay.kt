@@ -936,6 +936,7 @@ class TouchControlOverlay @JvmOverloads constructor(
                     if (cursorIsMouse) {
                         syncMouseButtons(0, event.getX(index), event.getY(index))
                         cursorIsMouse = false
+                        StrafeInput.reassert()
                     } else {
                         cursorTouchListener?.invoke(
                             MotionEvent.ACTION_UP, event.getX(index), event.getY(index),
@@ -943,7 +944,6 @@ class TouchControlOverlay @JvmOverloads constructor(
                         )
                         StrafeInput.setTapping(false)
                     }
-                    StrafeInput.reassert()
                 }
                 return true
             }

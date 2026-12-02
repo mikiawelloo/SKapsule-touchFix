@@ -58,10 +58,9 @@ object HudPalette {
 }
 
 /**
- * Held, the game keeps the player facing where they are, so the left stick moves them without turning them. Held by the
- * Strafe button's latch, and for the left stick alone while "Auto rotate player" is off (unless the right stick or a tap
- * is aiming, which must be able to turn the player), or after a tap has had a moment to turn the player, so the stick
- * cannot turn them away from what the tap aimed at. One owner for the button, so none releases what another holds.
+ * Ordinary screen touches are cursor interactions, not aiming gestures.
+ * Keep facing locked during a finger click, including when the player is idle.
+ * The right stick has priority over the automatic lock and the explicit Strafe latch. Left-stick auto-rotate remains configurable.
  */
 internal object StrafeInput {
     private val handler = Handler(Looper.getMainLooper())
@@ -70,20 +69,15 @@ internal object StrafeInput {
     private var leftActive = false
     private var rightActive = false
     private var tapDown = false
-    private var tapSettled = false
     private var pushed = false
 
     private val holding: Boolean
-        get() = strafeHeld(latched, autoRotateOff, leftActive, rightActive, tapDown, tapSettled)
+        get() = strafeHeld(latched, autoRotateOff, leftActive, rightActive, tapDown)
 
-    private val settleTap = Runnable {
-        tapSettled = true
-        push()
-    }
     private val releaseTap = Runnable {
         tapDown = false
-        tapSettled = false
         push()
+        reassert()
     }
     private val repush = Runnable { push(force = true) }
 
@@ -114,16 +108,14 @@ internal object StrafeInput {
         push()
     }
 
-    /** Strafe stays off briefly so the tap can turn the player, and is held after it while the left stick moves them. */
+    /** Keep the lock across DOWN, MOVE and UP, including the game's next polls. */
     fun setTapping(on: Boolean) {
         handler.removeCallbacks(releaseTap)
         if (on) {
-            handler.removeCallbacks(settleTap)
+            handler.removeCallbacks(repush)
             tapDown = true
-            tapSettled = false
-            push()
-            handler.postDelayed(settleTap, TAP_SETTLE_MS)
-        } else {
+            push(force = true)
+        } else if (tapDown) {
             handler.postDelayed(releaseTap, TAP_LINGER_MS)
         }
     }
@@ -135,23 +127,18 @@ internal object StrafeInput {
         leftActive = false
         rightActive = false
         tapDown = false
-        tapSettled = false
         push(force = true)
     }
 
-    /**
-     * After a menu interaction (a pet or gear change) the game stops treating Strafe as held, but our reported state never
-     * changed, so it sees no new press: release for a moment and hold again.
-     */
+    /** Reassert a lost Strafe hold after menu input, never during a touch. */
     fun reassert() {
-        if (!holding) return
+        if (!holding || tapDown) return
         handler.removeCallbacks(repush)
         NativeBridge.onGamepadButton(TouchControlManager.GP_BTN_RIGHT_THUMB, false)
         handler.postDelayed(repush, REASSERT_GAP_MS)
     }
 
     private const val REASSERT_GAP_MS = 60L
-    private const val TAP_SETTLE_MS = 120L
     private const val TAP_LINGER_MS = 250L
 }
 
@@ -161,8 +148,7 @@ internal fun strafeHeld(
     leftActive: Boolean,
     rightActive: Boolean,
     tapDown: Boolean,
-    tapSettled: Boolean,
-): Boolean = latched || (leftActive && !rightActive && ((autoRotateOff && !tapDown) || tapSettled))
+): Boolean = !rightActive && (latched || tapDown || (autoRotateOff && leftActive))
 
 private const val GHOST_ALPHA = 0x30
 

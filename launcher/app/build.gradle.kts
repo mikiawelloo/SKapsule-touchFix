@@ -88,8 +88,8 @@ android {
         }
         release {
             isMinifyEnabled = false
-            // Signed when a keystore is configured; otherwise emits app-release-unsigned.apk.
-            if (hasReleaseSigning) signingConfig = signingConfigs.getByName("release")
+            // Test APKs must also be installable; use debug signing when no release key is supplied.
+            signingConfig = signingConfigs.getByName(if (hasReleaseSigning) "release" else "debug")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
@@ -164,7 +164,7 @@ androidComponents {
     onVariants { variant ->
         variant.outputs.forEach { output ->
             if (variant.name == "release") {
-                val suffix = if (hasReleaseSigning) "" else "-unsigned"
+                val suffix = if (hasReleaseSigning) "" else "-test"
                 output.outputFileName.set("skapsule-v$skVersionName$suffix.apk")
             }
         }

@@ -12,35 +12,37 @@ class StrafeRuleTest {
         left: Boolean = false,
         right: Boolean = false,
         tapDown: Boolean = false,
-        tapSettled: Boolean = false,
-    ) = strafeHeld(latched, autoRotateOff, left, right, tapDown, tapSettled)
+    ) = strafeHeld(latched, autoRotateOff, left, right, tapDown)
 
-    @Test
-    fun theButtonsLatchAlwaysHolds() {
+    @Test fun explicitLatchLocksExceptDuringRightStickAim() {
         assertTrue(held(latched = true))
-        assertTrue(held(latched = true, right = true, tapDown = true))
+        assertFalse(held(latched = true, right = true, tapDown = true))
     }
 
-    @Test
-    fun withAutoRotateOffOnlyTheLeftStickAloneHolds() {
+    @Test fun idleAndMovingFingerTouchesHoldFacing() {
+        for (auto in listOf(false, true)) {
+            for (moving in listOf(false, true)) {
+                assertTrue(held(autoRotateOff = auto, left = moving, tapDown = true))
+            }
+        }
+    }
+
+    @Test fun rightStickHasPriorityOverFacingLock() {
+        for (latch in listOf(false, true)) {
+            for (auto in listOf(false, true)) {
+                for (moving in listOf(false, true)) {
+                    for (touching in listOf(false, true)) {
+                        assertFalse(held(latched = latch, autoRotateOff = auto, left = moving, right = true, tapDown = touching))
+                    }
+                }
+            }
+        }
+    }
+
+    @Test fun leftStickAndIdleRespectAutoRotateSettingWithoutTouch() {
         assertTrue(held(autoRotateOff = true, left = true))
         assertFalse(held(autoRotateOff = true))
-        // The right stick must be free to turn the player.
-        assertFalse(held(autoRotateOff = true, left = true, right = true))
-    }
-
-    @Test
-    fun aTapTurnsThePlayerFirstAndThenTheLeftStickCannotUndoIt() {
-        assertFalse(held(left = true, tapDown = true))
-        assertTrue(held(left = true, tapDown = true, tapSettled = true))
-        assertFalse(held(tapDown = true, tapSettled = true))
-        // Auto rotate off: the tap still gets its moment to turn the player.
-        assertFalse(held(autoRotateOff = true, left = true, tapDown = true))
-        assertTrue(held(autoRotateOff = true, left = true, tapDown = true, tapSettled = true))
-    }
-
-    @Test
-    fun autoRotateOnLeavesTheLeftStickFreeToTurnThePlayer() {
         assertFalse(held(left = true))
+        assertFalse(held())
     }
 }
